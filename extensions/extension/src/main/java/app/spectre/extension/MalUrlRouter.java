@@ -1,82 +1,162 @@
 package app.spectre.extension;
 
+import android.content.Intent;
 import android.net.Uri;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-@SuppressWarnings("unused")
-public class MalUrlRouter {
-    private static final Pattern ANIME_PATTERN = Pattern.compile("^/anime/(\\d+)(?:/.*)?$");
-    private static final Pattern MANGA_PATTERN = Pattern.compile("^/manga/(\\d+)(?:/.*)?$");
+import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
-    public static Uri route(Uri uri) {
-        if (uri == null) {
+/**
+ * Rewrites external myanimelist.net HTTP/HTTPS links into the app's internal
+ * net.myanimelist://push_screen?screen=...&... scheme understood by CustomSchemeHelper.
+ */
+public final class MalUrlRouter {
+    static final String EXTRA_ROUTED = "spectre_routed";
+
+    private static final Set<String> MAL_HOSTS = new HashSet<>(Arrays.asList(
+        "myanimelist.net",
+        "www.myanimelist.net",
+        "m.myanimelist.net"
+    ));
+
+    private MalUrlRouter() {
+    }
+
+    /**
+     * Entry point hooked at the start of HomeActivity intent handling.
+     * Rewrites external MAL URLs once and clears data on subsequent config recreations
+     * so the screen is never pushed twice.
+     */
+    public static void routeIntent(Intent intent) {
+        if (intent == null) return;
+
+        if (intent.getBooleanExtra(EXTRA_ROUTED, false)) {
+            SpectreLog.d("Skipping already-routed intent on recreation");
+            intent.setData(null);
+            return;
+        }
+
+        Uri data = intent.getData();
+        if (data == null) return;
+
+        String routedUrl = routeUrl(data.toString());
+        if (routedUrl == null) return;
+
+        Uri routedUri = Uri.parse(routedUrl);
+        intent.setData(routedUri);
+        intent.putExtra(EXTRA_ROUTED, true);
+        SpectreLog.i("Routed " + data + " -> " + routedUri);
+    }
+
+    /**
+     * Backwards-compatible Uri helper for callers expecting routed Uri or null.
+     */
+    public static Uri route(Uri data) {
+        if (data == null) return null;
+        String routed = routeUrl(data.toString());
+        return routed != null ? Uri.parse(routed) : null;
+    }
+
+    /**
+     * Pure JVM-testable URL router with no android.net.Uri or Log dependencies.
+     *
+     * Screen codes verified against CustomSchemeHelper / Router in MAL 2.3.15 & 2.3.16:
+     * - S300 + anime_id -> Router.openAnimeDetailsWithWebView (https://myanimelist.net/anime/{id})
+     * - S311 + manga_id -> Router.openMangaDetailsWithWebView (https://myanimelist.net/manga/{id})
+     *   (Note: S301 opens PicturesActivity, not manga details.)
+     * - Forum topics & all other MAL pages -> generic url= WebView fallback (avoids S309/S601 login gates)
+     */
+    public static String routeUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return null;
+
+        URI uri;
+        try {
+            uri = URI.create(rawUrl.trim());
+        } catch (IllegalArgumentException e) {
             return null;
         }
+
         String scheme = uri.getScheme();
-        if (scheme == null) {
-            return uri;
-        }
-        String schemeLower = scheme.toLowerCase();
-        if (!schemeLower.equals("http") && !schemeLower.equals("https")) {
-            return uri;
-        }
         String host = uri.getHost();
-        if (host == null) {
-            return uri;
+        if (scheme == null || host == null) return null;
+
+        String lowerScheme = scheme.toLowerCase(Locale.ROOT);
+        if (!"http".equals(lowerScheme) && !"https".equals(lowerScheme)) {
+            return null;
         }
-        String hostLower = host.toLowerCase();
-        if (!hostLower.equals("myanimelist.net") && !hostLower.endsWith(".myanimelist.net")) {
-            return uri;
+
+        String lowerHost = host.toLowerCase(Locale.ROOT);
+        if (!MAL_HOSTS.contains(lowerHost)) {
+            return null;
         }
+
         String path = uri.getPath();
-        if (path == null) {
-            path = "";
-        }
+        if (path == null) path = "";
 
-        // 1. /anime/{id}
-        Matcher animeMatcher = ANIME_PATTERN.matcher(path);
-        if (animeMatcher.find()) {
-            String animeId = animeMatcher.group(1);
-            return Uri.parse("net.myanimelist://push_screen?screen=S300&anime_id=" + animeId);
-        }
-
-        // 2. /manga/{id}
-        Matcher mangaMatcher = MANGA_PATTERN.matcher(path);
-        if (mangaMatcher.find()) {
-            String mangaId = mangaMatcher.group(1);
-            return Uri.parse("net.myanimelist://push_screen?screen=S301&manga_id=" + mangaId);
-        }
-
-        // 3. /anime.php?id={id}
-        if (path.startsWith("/anime.php")) {
-            String id = uri.getQueryParameter("id");
-            if (id != null && !id.isEmpty()) {
-                return Uri.parse("net.myanimelist://push_screen?screen=S300&anime_id=" + id);
+        if ("/anime.php".equalsIgnoreCase(path)) {
+            String id = extractQueryParam(uri.getRawQuery(), "id");
+            if (isDigits(id)) {
+                return "net.myanimelist://push_screen?screen=S300&anime_id=" + id;
+            }
+        } else if ("/manga.php".equalsIgnoreCase(path)) {
+            String id = extractQueryParam(uri.getRawQuery(), "id");
+            if (isDigits(id)) {
+                return "net.myanimelist://push_screen?screen=S311&manga_id=" + id;
             }
         }
 
-        // 4. /manga.php?id={id}
-        if (path.startsWith("/manga.php")) {
-            String id = uri.getQueryParameter("id");
-            if (id != null && !id.isEmpty()) {
-                return Uri.parse("net.myanimelist://push_screen?screen=S301&manga_id=" + id);
-            }
+        String animeId = extractSecondSegmentId(path, "/anime/");
+        if (animeId != null) {
+            return "net.myanimelist://push_screen?screen=S300&anime_id=" + animeId;
         }
 
-        // 5. /forum/?topicid={id}
-        if (path.startsWith("/forum")) {
-            String topicId = uri.getQueryParameter("topicid");
-            if (topicId != null && !topicId.isEmpty()) {
-                return Uri.parse("net.myanimelist://push_screen?screen=S309&topic_id=" + topicId);
-            }
+        String mangaId = extractSecondSegmentId(path, "/manga/");
+        if (mangaId != null) {
+            return "net.myanimelist://push_screen?screen=S311&manga_id=" + mangaId;
         }
 
-        // 6. Generic in-app browser fallback
-        return new Uri.Builder()
-                .scheme("net.myanimelist")
-                .authority("push_screen")
-                .appendQueryParameter("url", uri.toString())
-                .build();
+        // Forum topics, profiles, clubs, characters, news, reviews, etc.: open via generic WebView route.
+        try {
+            String encoded = URLEncoder.encode(rawUrl.trim(), "UTF-8");
+            return "net.myanimelist://push_screen?url=" + encoded;
+        } catch (UnsupportedEncodingException e) {
+            throw new AssertionError("UTF-8 unsupported", e);
+        }
+    }
+
+    private static String extractSecondSegmentId(String path, String prefix) {
+        String lowerPath = path.toLowerCase(Locale.ROOT);
+        if (!lowerPath.startsWith(prefix)) return null;
+        String rest = path.substring(prefix.length());
+        int slash = rest.indexOf('/');
+        String idPart = slash >= 0 ? rest.substring(0, slash) : rest;
+        return isDigits(idPart) ? idPart : null;
+    }
+
+    private static String extractQueryParam(String rawQuery, String key) {
+        if (rawQuery == null || rawQuery.isEmpty()) return null;
+        String[] pairs = rawQuery.split("&");
+        for (String pair : pairs) {
+            int eq = pair.indexOf('=');
+            String k = eq >= 0 ? pair.substring(0, eq) : pair;
+            if (key.equals(k) && eq >= 0) {
+                return pair.substring(eq + 1);
+            }
+        }
+        return null;
+    }
+
+    private static boolean isDigits(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
     }
 }

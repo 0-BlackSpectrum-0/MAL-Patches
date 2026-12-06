@@ -4,14 +4,14 @@ Custom patch bundle for **MyAnimeList** on Android, designed for **Morphe Patche
 
 ## ❓ About
 
-Custom enhancements for the official MyAnimeList Android app (`net.myanimelist.app`), targeting version **2.3.15**.
+Custom enhancements for the official MyAnimeList Android app (`net.myanimelist.app`), targeting **2.3.16 (XAPK)** and **2.3.15**.
 
 ### How to use these patches in Morphe Manager
 
 1. Open **Morphe Manager** on your Android device.
 2. Go to **Sources** > **Add Source**.
 3. Enter `0-BlackSpectrum-0/MAL-Patches` (or click [here to add](https://morphe.software/add-source?github=0-BlackSpectrum-0/MAL-Patches)).
-4. Select **MyAnimeList** (v2.3.15) and apply the patches!
+4. Select **MyAnimeList** (v2.3.16 XAPK or v2.3.15) and apply the patches!
 
 ## 🩹 Patches list
 
@@ -34,6 +34,12 @@ Custom enhancements for the official MyAnimeList Android app (`net.myanimelist.a
 </details>
 
 <!-- PATCHES_END -->
+
+### 🔗 Link handling & split bundles
+
+- **Android 11 and below**: Because a re-signed APK cannot pass Android App Links verification (`autoVerify`), tapping a `myanimelist.net` link shows the system **"Open with"** chooser the first time. Select the patched MyAnimeList app and tap **Always**.
+- **Android 12+**: Enable **"Open supported links"** and select `myanimelist.net` hosts under **Settings > Apps > MyAnimeList > Open by default**.
+- **Package rename**: If you enable package renaming in Morphe Manager, no extra configuration is needed in these patches — link routing reads `@string/scheme` from app resources rather than hardcoding the application ID (update the **Open by default** permission on the renamed app if needed).
 
 ### 🛠️ Building locally
 
