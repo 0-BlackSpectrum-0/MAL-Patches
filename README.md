@@ -16,19 +16,19 @@ Custom enhancements for the official MyAnimeList Android app (`net.myanimelist.a
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.0.0](https://github.com/0-BlackSpectrum-0/MAL-Patches/releases/tag/v1.0.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;2 patches total
+> **[v1.0.1-dev.1](https://github.com/0-BlackSpectrum-0/MAL-Patches/releases/tag/v1.0.1-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;2 patches total
 <details open>
 <summary>📦 MyAnimeList&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
 
 **🎯 Supported versions:**
 
-| 2.3.15 |
-| :---: |
+| 2.3.16 | 2.3.15 |
+| :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [AMOLED black theme](#amoled-black-theme) | Replaces the dark theme backgrounds with solid pure black (#000000). |  |
+| [AMOLED black theme](#amoled-black-theme) | Replaces dark mode surfaces and MAL WebView pages with solid pure black (#000000), leaving light mode unchanged. |  |
 | [Open links in app](#open-links-in-app) | Opens myanimelist.net web links directly in the MyAnimeList app instead of an external browser. |  |
 
 </details>
