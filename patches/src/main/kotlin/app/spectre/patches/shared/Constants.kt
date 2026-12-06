@@ -8,9 +8,13 @@ object Constants {
     val COMPATIBILITY_MAL = Compatibility(
         name = "MyAnimeList",
         packageName = "net.myanimelist.app",
-        apkFileType = ApkFileType.APK,
+        apkFileType = ApkFileType.XAPK,
         appIconColor = 0x000000,
         targets = listOf(
+            AppTarget(
+                version = "2.3.16",
+                minSdk = 26
+            ),
             AppTarget(
                 version = "2.3.15",
                 minSdk = 26

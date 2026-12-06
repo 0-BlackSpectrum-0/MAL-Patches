@@ -128,3 +128,8 @@ node_modules/
 # Ignore IDEA files
 .idea/
 local.properties
+
+# Local reverse-engineering artifacts and test builds
+decompiled_apks/
+build/
+scratch/
